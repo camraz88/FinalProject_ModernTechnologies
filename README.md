@@ -6,7 +6,7 @@ I built this as my final project for Modern Technologies at American Internation
 
 ## Status
 
-🚧 **Planning phase.** The MVP is in development (Sprint 1). Work is tracked in Jira.
+**Planning phase.** The MVP is in development (Sprint 1). Work is tracked in Jira.
 
 ## Target Users
 
