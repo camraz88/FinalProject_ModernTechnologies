@@ -4,6 +4,7 @@ import NavBar from './components/NavBar';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import Team from './pages/Team';
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/schedule" element={<p>Schedule coming soon.</p>} />
             <Route path="/notes" element={<p>Shift notes coming soon.</p>} />
+            <Route path="/team" element={<Team />} />
           </Route>
           <Route path="*" element={<Navigate to="/schedule" replace />} />
         </Routes>
