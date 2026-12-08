@@ -1,0 +1,23 @@
+// Opens the SQLite database and creates the tables if they don't exist yet.
+const path = require('path');
+const fs = require('fs');
+const Database = require('better-sqlite3');
+
+const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'shiftboard.db');
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
+const db = new Database(dbPath);
+db.pragma('foreign_keys = ON');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'associate' CHECK (role IN ('lead', 'associate')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+module.exports = db;
