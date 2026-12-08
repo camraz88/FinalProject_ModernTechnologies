@@ -1,0 +1,34 @@
+// Navigation bar shown on every page after login. NavLink highlights the current page.
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../AuthContext';
+
+export default function NavBar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  if (!user) {
+    return (
+      <header className="navbar">
+        <span className="brand">ShiftBoard</span>
+      </header>
+    );
+  }
+
+  function handleLogout() {
+    logout();
+    navigate('/login');
+  }
+
+  return (
+    <header className="navbar">
+      <span className="brand">ShiftBoard</span>
+      <nav>
+        <NavLink to="/schedule">Schedule</NavLink>
+        <NavLink to="/notes">Shift Notes</NavLink>
+        <button type="button" className="link-button" onClick={handleLogout}>
+          Log out
+        </button>
+      </nav>
+    </header>
+  );
+}
