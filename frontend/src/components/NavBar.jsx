@@ -22,7 +22,7 @@ export default function NavBar() {
   return (
     <header className="navbar">
       <span className="brand">ShiftBoard</span>
-      <nav>
+      <nav aria-label="Main navigation">
         <NavLink to="/schedule">Schedule</NavLink>
         <NavLink to="/notes">Shift Notes</NavLink>
         <button type="button" className="link-button" onClick={handleLogout}>
