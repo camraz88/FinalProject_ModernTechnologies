@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 
 export default function NavBar() {
-  const { user, logout } = useAuth();
+  const { user, isLead, logout } = useAuth();
   const navigate = useNavigate();
 
   if (!user) {
@@ -25,6 +25,7 @@ export default function NavBar() {
       <nav aria-label="Main navigation">
         <NavLink to="/schedule">Schedule</NavLink>
         <NavLink to="/notes">Shift Notes</NavLink>
+        {isLead && <NavLink to="/team">Team</NavLink>}
         <button type="button" className="link-button" onClick={handleLogout}>
           Log out
         </button>
