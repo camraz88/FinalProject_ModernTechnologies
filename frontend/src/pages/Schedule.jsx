@@ -95,6 +95,9 @@ export default function Schedule() {
         <button type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}>
           ← Prev
         </button>
+        <button type="button" onClick={() => setWeekStart(startOfWeek(new Date()))}>
+          Today
+        </button>
         <h1>
           {formatDay(weekStart)} – {formatDay(weekEnd)}
         </h1>
