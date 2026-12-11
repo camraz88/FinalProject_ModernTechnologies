@@ -20,7 +20,7 @@ router.get('/', requireAuth, (req, res) => {
 });
 
 router.post('/', requireAuth, (req, res) => {
-  const body = (req.body.body || '').trim();
+  const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
 
   if (!body) {
     return res.status(400).json({ error: "Notes can't be empty." });
