@@ -1,11 +1,17 @@
 name: ShiftBoard CI/CD
 
 # Tests run on every push and pull request.
+# Deployment only runs on pushes to main, after every test passes.
 on:
   push:
     branches: ['**']
   pull_request:
     branches: [main]
+
+env:
+  REGION: us-central1
+  BACKEND_SERVICE: shiftboard-backend
+  FRONTEND_SERVICE: shiftboard-frontend
 
 jobs:
   test:
@@ -39,3 +45,109 @@ jobs:
       - name: Check the frontend builds
         working-directory: frontend
         run: npm run build
+
+  deploy:
+    name: Deploy to Cloud Run
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Check required secrets are set
+        run: |
+          for name in GCP_SA_KEY GCP_PROJECT_ID JWT_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is missing. Add it under Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+          done
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Let Docker push to Google Cloud
+        run: gcloud auth configure-docker --quiet
+
+      # ---------- Backend ----------
+      - name: Build and push the backend image
+        run: |
+          IMAGE=gcr.io/${{ secrets.GCP_PROJECT_ID }}/$BACKEND_SERVICE:${{ github.sha }}
+          docker build -t $IMAGE ./backend
+          docker push $IMAGE
+
+      # --no-traffic: the new version starts up but users stay on the current one
+      # until it passes the health check below.
+      - name: Deploy the backend without sending it traffic
+        run: |
+          gcloud run deploy $BACKEND_SERVICE \
+            --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/$BACKEND_SERVICE:${{ github.sha }} \
+            --region $REGION \
+            --platform managed \
+            --allow-unauthenticated \
+            --port 5000 \
+            --max-instances 1 \
+            --set-env-vars JWT_SECRET=${{ secrets.JWT_SECRET }} \
+            --no-traffic \
+            --tag candidate
+
+      - name: Health check the new backend
+        run: |
+          CANDIDATE=$(gcloud run services describe $BACKEND_SERVICE --region $REGION --format json \
+            | jq -r '.status.traffic[] | select(.tag == "candidate") | .url')
+          echo "Checking $CANDIDATE/api/health"
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$CANDIDATE/api/health"
+
+      - name: Send users to the new backend
+        run: gcloud run services update-traffic $BACKEND_SERVICE --region $REGION --to-latest
+
+      # ---------- Frontend ----------
+      - name: Build and push the frontend image
+        run: |
+          BACKEND_URL=$(gcloud run services describe $BACKEND_SERVICE --region $REGION --format 'value(status.url)')
+          IMAGE=gcr.io/${{ secrets.GCP_PROJECT_ID }}/$FRONTEND_SERVICE:${{ github.sha }}
+          docker build --build-arg VITE_API_URL=$BACKEND_URL -t $IMAGE ./frontend
+          docker push $IMAGE
+
+      - name: Deploy the frontend without sending it traffic
+        run: |
+          gcloud run deploy $FRONTEND_SERVICE \
+            --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/$FRONTEND_SERVICE:${{ github.sha }} \
+            --region $REGION \
+            --platform managed \
+            --allow-unauthenticated \
+            --port 80 \
+            --no-traffic \
+            --tag candidate
+
+      - name: Health check the new frontend
+        run: |
+          CANDIDATE=$(gcloud run services describe $FRONTEND_SERVICE --region $REGION --format json \
+            | jq -r '.status.traffic[] | select(.tag == "candidate") | .url')
+          echo "Checking $CANDIDATE/schedule"
+          curl --fail --silent --show-error --output /dev/null --retry 5 --retry-delay 5 --retry-all-errors "$CANDIDATE/schedule"
+
+      - name: Send users to the new frontend
+        run: gcloud run services update-traffic $FRONTEND_SERVICE --region $REGION --to-latest
+
+      - name: Show the live URLs
+        run: |
+          echo "Frontend: $(gcloud run services describe $FRONTEND_SERVICE --region $REGION --format 'value(status.url)')"
+          echo "Backend:  $(gcloud run services describe $BACKEND_SERVICE --region $REGION --format 'value(status.url)')"
+
+      # If any step above failed, traffic was never moved, so users stay on the last working version.
+      - name: Explain the rollback
+        if: failure()
+        run: |
+          echo "::error::Deployment stopped. Users are still on the previous working version."
+          echo "To roll back by hand: gcloud run services update-traffic SERVICE --region $REGION --to-revisions REVISION=100"
