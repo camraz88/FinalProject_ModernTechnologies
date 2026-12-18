@@ -9,17 +9,17 @@ I built this as my final project for Modern Technologies at American Internation
 - **App:** https://shiftboard-frontend-1020370097605.us-central1.run.app
 - **API health check:** https://shiftboard-backend-1020370097605.us-central1.run.app/api/health
 
-The first account created becomes the team lead. Accounts created after that are associates. Demo data resets when Cloud Run redeploys.
+The first account created becomes the team lead. Accounts created after that are associates. Demo data resets when Cloud Run redeploys, which now happens automatically on every merge to `main`.
 
 ## Status
 
-**Sprint 1 MVP complete.** All 9 Sprint 1 stories are built, merged through pull requests, running in Docker, and deployed to Google Cloud Run.
+**Sprint 2 complete.** ShiftBoard has 51 automated tests that run on every push and pull request, and a GitHub Actions pipeline that deploys to Google Cloud Run automatically when tests pass.
 
 | Sprint | Focus | Status |
 |---|---|---|
 | Sprint 1 | MVP core features, Docker, first deployment | Done |
-| Sprint 2 | Automated tests and a GitHub Actions pipeline | Up next |
-| Sprint 3 | Sales goals, final documentation, retrospective | Planned |
+| Sprint 2 | Automated tests and a GitHub Actions pipeline | Done |
+| Sprint 3 | Sales goals, final documentation, retrospective | Up next |
 
 ## Features
 
@@ -36,7 +36,9 @@ The first account created becomes the team lead. Accounts created after that are
 - **Database:** SQLite with `better-sqlite3`
 - **Authentication:** bcrypt password hashing, JSON Web Tokens
 - **Containers:** Docker, Docker Compose
-- **Hosting:** Google Cloud Run, deployed with Cloud Build
+- **Hosting:** Google Cloud Run
+- **Testing:** Jest and Supertest for the backend, Vitest and React Testing Library for the frontend
+- **Automation:** GitHub Actions
 - **Project management:** Jira for epics, stories, and sprints, plus Confluence
 - **AI tools:** GitHub Copilot, Claude
 
@@ -50,6 +52,7 @@ backend/
     db.js               SQLite connection and tables
     middleware/auth.js  Login token check and lead-only check
     routes/             auth, users, shifts, notes
+  tests/                Jest and Supertest API tests
   Dockerfile
 frontend/
   src/
@@ -57,9 +60,11 @@ frontend/
     components/         NavBar, ProtectedRoute
     api.js              API helper that sends the login token
     AuthContext.jsx     Shared login state
+    tests/              Vitest component tests
   Dockerfile
   nginx.conf
 docker-compose.yml
+.github/workflows/ci-cd.yml
 cloudbuild-backend.yaml
 cloudbuild-frontend.yaml
 ```
@@ -121,19 +126,79 @@ Open http://localhost:3000. The API runs on http://localhost:5000.
 - `nginx.conf` sends every route to `index.html`, so refreshing `/schedule` or `/notes` loads the app instead of a 404.
 - Docker Compose stores the container database in a named volume called `shiftboard_data`, so data survives `docker compose down`.
 
-## Deployment
+## Testing
 
-Both services are deployed to Google Cloud Run in `us-central1` using manually run Cloud Build triggers:
+ShiftBoard has 51 automated tests.
 
-1. `shiftboard-backend-deploy` runs `cloudbuild-backend.yaml`, which builds the backend image, pushes it, and deploys it. The `_JWT_SECRET` substitution variable sets the login secret.
-2. `shiftboard-frontend-deploy` runs `cloudbuild-frontend.yaml` with `_API_URL` set to the backend URL, so the frontend is built pointing at the live API.
-3. Both services were set to allow unauthenticated access in Cloud Run's Security settings.
+| Area | Tools | Tests | What they cover |
+|---|---|---|---|
+| Backend | Jest, Supertest | 35 | Sign up, login, roles, shifts, notes, health check |
+| Frontend | Vitest, React Testing Library | 16 | Login form, navigation bar, schedule page, date helpers |
 
-Automating this with GitHub Actions is planned for Sprint 2.
+Run them locally:
+
+```bash
+cd backend
+npm test
+```
+
+```bash
+cd frontend
+npm test
+```
+
+Some of the tests check security rules directly:
+
+- An associate gets **403 Forbidden** when calling a lead only route
+- A wrong password and an unknown email return the same error message
+- A note containing `'); DROP TABLE notes; --` is stored as plain text
+- A note that isn't text is rejected instead of crashing the server
+
+Each backend test file uses its own temporary SQLite database, so tests never touch real data and can't affect each other.
+
+## Automated Pipeline
+
+The workflow in `.github/workflows/ci-cd.yml` has two jobs.
+
+**1. Run tests** runs on every push and every pull request. It installs packages with `npm ci`, runs the backend and frontend tests, and checks that the frontend builds.
+
+**2. Deploy to Cloud Run** runs only on pushes to `main`, and only if every test passed. For each service it:
+
+1. Builds a Docker image tagged with the commit and pushes it to Google Cloud
+2. Deploys the new version with **no traffic**, so users stay on the current version
+3. Runs a health check against the new version: `/api/health` for the backend and the Schedule page for the frontend
+4. Moves all users to the new version only if the health check passes
+
+### Failing safely and rolling back
+
+If tests fail, the deploy job never runs. I tested this on purpose in PR 13 by breaking the health check test. The pipeline showed a red X and skipped deployment, and the PR was closed without merging.
+
+If a new version fails its health check, users are never moved to it, so they stay on the last working version and the pipeline fails. To roll back by hand:
+
+```bash
+gcloud run revisions list --service shiftboard-backend --region us-central1
+gcloud run services update-traffic shiftboard-backend --region us-central1 --to-revisions REVISION_NAME=100
+```
+
+### GitHub Secrets
+
+Set these in the GitHub repo under **Settings**, then **Secrets and variables**, then **Actions**. The pipeline stops with a clear error if any are missing.
+
+| Secret | Purpose |
+|---|---|
+| `GCP_SA_KEY` | JSON key for the `github-actions-deployer` service account |
+| `GCP_PROJECT_ID` | Google Cloud project ID |
+| `JWT_SECRET` | Secret used to sign login tokens in production |
+
+The service account has only the roles it needs to deploy: Cloud Run Admin, Service Account User, Storage Admin, and Artifact Registry Writer.
+
+### Manual deployment backup
+
+`cloudbuild-backend.yaml` and `cloudbuild-frontend.yaml` were used for the first deployment in Sprint 1. They still work as a manual backup through Cloud Build triggers if GitHub Actions is unavailable.
 
 ## Git Workflow
 
-Every feature was built on its own branch and merged into `main` through a pull request. Nothing was pushed directly to `main`.
+Every feature was built on its own branch and merged into `main` through a pull request. Nothing was pushed directly to `main`. Since Sprint 2, every pull request also shows whether the tests passed before it can be merged.
 
 | PR | Branch | Jira |
 |---|---|---|
@@ -145,10 +210,15 @@ Every feature was built on its own branch and merged into `main` through a pull 
 | 6 | `fix/notes-input-validation` | Bug found in code review |
 | 7 | `feature/SB-39-docker` | SB-39 |
 | 8 | `feature/SB-43-cloud-deploy` | SB-43 |
+| 9 | `docs/sprint-1-readme` | Sprint 1 documentation |
+| 10 | `feature/SB-47-automated-tests` | SB-47 |
+| 11 | `feature/SB-51-ci-pipeline` | SB-51 |
+| 12 | `feature/SB-51-SB-59-auto-deploy` | SB-51, SB-59 |
+| 13 | `test/broken-test-demo` | Closed without merging. Proved failing tests block deployment |
 
 ## AI Tool Usage
 
-I used two AI tools throughout Sprint 1, each for different jobs.
+I used two AI tools throughout Sprints 1 and 2, each for different jobs.
 
 ### Claude
 
@@ -157,6 +227,8 @@ I used two AI tools throughout Sprint 1, each for different jobs.
 - **Architecture decisions:** recommended SQLite over PostgreSQL to avoid Cloud SQL costs, and splitting `app.js` from `server.js` so tests can import the app in Sprint 2
 - **Debugging:** diagnosed the Docker build failure, which was missing build tools for `better-sqlite3`, and the Cloud Run 403 errors
 - **Security testing:** suggested testing the role check by calling the API directly as an associate.
+- **Tests and pipeline:** generated the starting test files and the GitHub Actions workflow in Sprint 2. I ran the tests locally, checked them against the acceptance criteria, and watched each pipeline run on GitHub before merging.
+- **Safe deployment:** suggested deploying each new version with no traffic and health checking it before switching users over
 
 ### GitHub Copilot
 
@@ -186,6 +258,22 @@ const body = (req.body.body || '').trim();
 const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
 ```
 
+**5. Writing a test.** I asked Copilot to add a test that a lead can't create a shift with a badly formatted date. It wrote this test, which passed on the first run:
+
+```js
+test('a lead cannot create a shift with a badly formatted date', async () => {
+  const res = await asLead(request(app).post('/api/shifts')).send({
+    user_id: associate.user.id,
+    date: '12/15/2026',
+    start_time: '09:00',
+    end_time: '17:00',
+  });
+  expect(res.status).toBe(400);
+});
+```
+
+**6. Commit messages.** GitHub Copilot suggested the commit message and description for the Sprint 1 README update, which I reviewed before committing.
+
 ### What I learned about AI tools
 
 AI made me much faster, but it didn't replace testing. Copilot's first review said no vulnerabilities were found and the input bug only came out when I asked a follow up question. Every AI generated change was run and tested before I committed it.
@@ -197,7 +285,8 @@ AI made me much faster, but it didn't replace testing. Copilot's first review sa
 - Lead only actions are checked on the server. I logged in as an associate and called the role change API directly from PowerShell. The server returned **403 Forbidden** with the message: Only team leads can do that.
 - All database queries use prepared statements, which prevents SQL injection
 - React escapes note text when displaying it, which prevents script injection
-- The production login secret is passed in as a Cloud Build variable, not stored in the code
+- The production login secret and Google Cloud key are stored as GitHub secrets, not in the code
+- The deploy service account only has the roles it needs, and I rotated its key in Sprint 2 by creating a new one and deleting the old one
 
 ## Challenges
 
@@ -207,14 +296,14 @@ AI made me much faster, but it didn't replace testing. Copilot's first review sa
 | Cloud Run returned 403 Forbidden | Services required authentication by default | Allowed unauthenticated access in each service's Security tab |
 | Notes route crashed on non text input | `.trim()` was called without checking the type | Added a type check that Copilot found |
 | Project files disappeared mid sprint | Local `.js` files and `node_modules` were deleted outside of git | Restored tracked files with `git restore` and reinstalled packages |
+| Couldn't reuse the Unit 10 deploy key | The key file had been deleted after the earlier assignment | Created a new key for the same service account and deleted the old one |
 
 ## Known Limitations
 
-- **Data resets on the live site.** SQLite data lives inside the Cloud Run container, so it's lost when the service redeploys or restarts, and separate container instances don't share data. A managed database such as Firestore or Cloud SQL would fix this.
+- **Data resets on the live site.** SQLite data lives inside the Cloud Run container, so it's lost every time the pipeline deploys or the container restarts. The backend is limited to one instance so all users at least share the same data. A managed database such as Firestore or Cloud SQL would fix this.
 - **No rate limiting.** A user could post many notes quickly. Planned as a future improvement.
-- **No automated tests yet.** Tests and the GitHub Actions pipeline are Sprint 2.
 
 ## Project Management
 
 - **Jira:** epics, user stories with acceptance criteria, subtasks, three sprints, and time tracking
-- **Confluence:** ShiftBoard space with the Project Overview and Sprint 1 progress pages, linked to the Jira project
+- **Confluence:** ShiftBoard space with the Project Overview, Sprint 1 Progress, and Sprint 2 Review and Retrospective pages, linked to the Jira project
