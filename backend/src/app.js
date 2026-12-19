@@ -1,4 +1,6 @@
 // Builds the Express app. Kept separate from server.js so tests can import it in Sprint 2.
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 
@@ -25,6 +27,17 @@ app.use('/api/users', userRoutes);
 app.use('/api/shifts', shiftRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/goals', goalRoutes);
+
+// Single-container setup: if the built frontend is in backend/public, serve it from here too.
+const publicDir = process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public');
+if (fs.existsSync(path.join(publicDir, 'index.html'))) {
+  app.use(express.static(publicDir));
+
+  // Any page route that isn't an API route loads the React app, so refreshing /schedule works.
+  app.get(/^\/(?!api\/).*/, (req, res) => {
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
+}
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found.' });

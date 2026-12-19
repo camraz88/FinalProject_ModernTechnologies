@@ -1,5 +1,6 @@
 // Small helper for calling the ShiftBoard API with the saved login token.
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// An empty VITE_API_URL means the API is on the same server as the page (the single-container setup).
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
 const TOKEN_KEY = 'shiftboard_token';
 
 export function getToken() {
