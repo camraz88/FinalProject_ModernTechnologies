@@ -159,3 +159,6 @@ vite.config.ts.timestamp-*
 # ShiftBoard
 backend/data/
 *.db
+
+# Built frontend copied in for the single-container setup
+backend/public/
