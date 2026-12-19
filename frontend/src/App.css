@@ -246,6 +246,38 @@ button.secondary {
   margin: 0;
 }
 
+/* Sales goals */
+.progress-block {
+  margin-bottom: 1rem;
+}
+
+.progress-block:last-child {
+  margin-bottom: 0;
+}
+
+.progress-block p {
+  margin: 0.3rem 0 0;
+}
+
+.progress-track {
+  height: 14px;
+  margin-top: 0.4rem;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--brand);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.progress-fill.reached {
+  background: var(--success);
+}
+
 /* Wider screens: show the week as columns */
 @media (min-width: 900px) {
   .week {

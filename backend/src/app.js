@@ -6,6 +6,7 @@ const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const shiftRoutes = require('./routes/shifts');
 const noteRoutes = require('./routes/notes');
+const goalRoutes = require('./routes/goals');
 
 const app = express();
 
@@ -20,6 +21,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/shifts', shiftRoutes);
 app.use('/api/notes', noteRoutes);
+app.use('/api/goals', goalRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found.' });
