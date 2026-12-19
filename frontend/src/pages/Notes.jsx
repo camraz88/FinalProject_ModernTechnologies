@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Shift notes feed for handoffs between crews.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
@@ -14,9 +15,14 @@ export default function Notes() {
   const [notes, setNotes] = useState([]);
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [posting, setPosting] = useState(false);
 
   useEffect(() => {
-    api('/notes').then((data) => setNotes(data.notes)).catch((err) => setError(err.message));
+    api('/notes')
+      .then((data) => setNotes(data.notes))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
   async function handleSubmit(event) {
@@ -28,12 +34,15 @@ export default function Notes() {
       return;
     }
 
+    setPosting(true);
     try {
       const data = await api('/notes', { method: 'POST', body: { body } });
       setNotes([data.note, ...notes]);
       setBody('');
     } catch (err) {
       setError(err.message);
+    } finally {
+      setPosting(false);
     }
   }
 
@@ -55,12 +64,15 @@ export default function Notes() {
           <span className="muted">
             {body.length}/{MAX_LENGTH}
           </span>
-          <button type="submit">Post note</button>
+          <button type="submit" disabled={posting}>
+            {posting ? 'Posting…' : 'Post note'}
+          </button>
         </div>
         {error && <p className="error">{error}</p>}
       </form>
 
-      {notes.length === 0 && <p className="muted">No notes yet.</p>}
+      {loading && <p className="muted">Loading notes…</p>}
+      {!loading && notes.length === 0 && <p className="muted">No notes yet. Be the first to post one.</p>}
       <ul className="notes">
         {notes.map((note) => (
           <li key={note.id} className="card">

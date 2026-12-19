@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Small helper for calling the ShiftBoard API with the saved login token.
 // An empty VITE_API_URL means the API is on the same server as the page (the single-container setup).
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
@@ -22,11 +23,17 @@ export async function api(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_URL}/api${path}`, {
-    ...options,
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api${path}`, {
+      ...options,
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch {
+    // fetch only throws when the server can't be reached at all.
+    throw new Error("Can't reach ShiftBoard right now. Check your connection and try again.");
+  }
 
   if (response.status === 204) {
     return null;

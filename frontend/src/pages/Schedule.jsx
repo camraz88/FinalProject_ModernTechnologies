@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Weekly schedule. Everyone sees the week; leads can add, edit and delete shifts.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
@@ -13,6 +14,8 @@ export default function Schedule() {
   const [team, setTeam] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekEnd = days[6];
@@ -23,7 +26,10 @@ export default function Schedule() {
   }
 
   useEffect(() => {
-    loadShifts().catch((err) => setError(err.message));
+    setLoading(true);
+    loadShifts()
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart]);
 
@@ -53,6 +59,7 @@ export default function Schedule() {
       end_time: form.end_time,
     };
 
+    setSaving(true);
     try {
       if (form.id) {
         await api(`/shifts/${form.id}`, { method: 'PUT', body });
@@ -63,6 +70,8 @@ export default function Schedule() {
       await loadShifts();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -95,6 +104,7 @@ export default function Schedule() {
         <button type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}>
           ← Prev
         </button>
+        {/* AI-GENERATED (GitHub Copilot): Today button that jumps back to the current week. */}
         <button type="button" onClick={() => setWeekStart(startOfWeek(new Date()))}>
           Today
         </button>
@@ -137,7 +147,9 @@ export default function Schedule() {
             </label>
           </div>
           <div className="row">
-            <button type="submit">{form.id ? 'Save changes' : 'Add shift'}</button>
+            <button type="submit" disabled={saving}>
+              {saving ? 'Saving…' : form.id ? 'Save changes' : 'Add shift'}
+            </button>
             {form.id && (
               <button type="button" className="secondary" onClick={() => setForm(EMPTY_FORM)}>
                 Cancel
@@ -146,6 +158,8 @@ export default function Schedule() {
           </div>
         </form>
       )}
+
+      {loading && <p className="muted">Loading schedule…</p>}
 
       <div className="week">
         {days.map((day) => {
