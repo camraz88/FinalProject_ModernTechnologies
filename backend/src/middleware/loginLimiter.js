@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Blocks repeated failed logins with two limits:
 // 1. Per email from one device (IP address): 5 failures in 15 minutes.
 // 2. Per email from all devices combined: 20 failures in 15 minutes. This stops guessing spread

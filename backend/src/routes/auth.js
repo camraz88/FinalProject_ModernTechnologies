@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Sign up, log in, and get the current user.
 const express = require('express');
 const bcrypt = require('bcryptjs');

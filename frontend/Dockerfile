@@ -1,3 +1,4 @@
+# AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 # STAGE 1: build the React app
 FROM node:20-alpine AS build
 

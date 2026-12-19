@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 const { app, request, createLeadAndAssociate } = require('./helpers');
 
 describe('Weekly schedule', () => {
@@ -44,6 +45,7 @@ describe('Weekly schedule', () => {
     expect(res.status).toBe(400);
   });
 
+  // AI-GENERATED (GitHub Copilot): written by Copilot from the prompt "test that a lead cannot create a shift with a badly formatted date".
   test('a lead cannot create a shift with a badly formatted date', async () => {
     const res = await asLead(request(app).post('/api/shifts')).send({
       user_id: associate.user.id,

@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 const { app, request } = require('./helpers');
 
 describe('Health check', () => {

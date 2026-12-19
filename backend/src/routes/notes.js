@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Shift notes feed: any logged-in team member can read and post.
 const express = require('express');
 const db = require('../db');
@@ -20,6 +21,7 @@ router.get('/', requireAuth, (req, res) => {
 });
 
 router.post('/', requireAuth, (req, res) => {
+  // AI-GENERATED (GitHub Copilot code review): flagged that .trim() crashed on non-text input, which led to this type check.
   const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
 
   if (!body) {

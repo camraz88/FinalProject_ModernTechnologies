@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Create an account, show a confirmation, then go to the schedule.
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';

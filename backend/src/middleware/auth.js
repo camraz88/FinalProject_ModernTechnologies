@@ -1,12 +1,18 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Checks the login token on protected routes and blocks associates from lead-only routes.
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-change-me';
+// In production the server refuses to start without a real secret, so a placeholder can never be used live.
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production. Refusing to start.');
+}
 
 if (!process.env.JWT_SECRET) {
-  console.warn('JWT_SECRET is not set. Using a development secret.');
+  console.warn('JWT_SECRET is not set. Using a development-only secret.');
 }
+
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-change-me';
 
 function createToken(user) {
   return jwt.sign(

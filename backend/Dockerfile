@@ -1,3 +1,4 @@
+# AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 # Node 20 (Debian slim) has ready-made builds for the SQLite package
 FROM node:20-slim
 
@@ -17,6 +18,7 @@ RUN npm install --omit=dev
 COPY src ./src
 
 # The SQLite database lives in /app/data
+ENV NODE_ENV=production
 ENV DB_PATH=/app/data/shiftboard.db
 RUN mkdir -p /app/data
 

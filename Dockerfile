@@ -1,3 +1,4 @@
+# AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 # Single-container ShiftBoard: one image runs the API and serves the React app.
 # Build:  docker build -t shiftboard .
 # Run:    docker run -p 5000:5000 -e JWT_SECRET=your-secret shiftboard

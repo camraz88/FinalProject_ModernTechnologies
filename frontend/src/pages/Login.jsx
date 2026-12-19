@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Log in with email and password.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';

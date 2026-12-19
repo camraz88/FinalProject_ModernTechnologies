@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Sends logged-out visitors to the login page.
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
