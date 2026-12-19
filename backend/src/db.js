@@ -34,6 +34,17 @@ db.exec(`
     body TEXT NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS daily_sales (
+    date TEXT PRIMARY KEY,
+    goal REAL,
+    sales REAL NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS weekly_goals (
+    week_start TEXT PRIMARY KEY,
+    goal REAL NOT NULL
+  );
 `);
 
 module.exports = db;
