@@ -35,11 +35,20 @@ function amountError(value, label) {
   if (value < 0 || value > MAX_AMOUNT) {
     return `${label} must be between $0 and $${MAX_AMOUNT.toLocaleString('en-US')}.`;
   }
+  // Rejecting fractions of a cent means amounts are never rounded without the user knowing.
+  if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-6) {
+    return `${label} can't include fractions of a cent.`;
+  }
   return null;
 }
 
-function roundToCents(value) {
-  return Math.round(value * 100) / 100;
+// Money is stored as whole cents so totals add up exactly, then shown as dollars.
+function toCents(dollars) {
+  return Math.round(dollars * 100);
+}
+
+function toDollars(cents) {
+  return cents === null || cents === undefined ? null : cents / 100;
 }
 
 function goalsFor(date) {
@@ -56,8 +65,13 @@ function goalsFor(date) {
     .get(weekStart, weekEnd);
 
   return {
-    daily: { date, goal: daily.goal, sales: daily.sales },
-    weekly: { week_start: weekStart, week_end: weekEnd, goal: weekly ? weekly.goal : null, sales: total },
+    daily: { date, goal: toDollars(daily.goal), sales: toDollars(daily.sales) },
+    weekly: {
+      week_start: weekStart,
+      week_end: weekEnd,
+      goal: weekly ? toDollars(weekly.goal) : null,
+      sales: toDollars(total),
+    },
   };
 }
 
@@ -88,8 +102,8 @@ router.put('/daily', requireAuth, requireLead, (req, res) => {
   }
 
   const existing = db.prepare('SELECT goal, sales FROM daily_sales WHERE date = ?').get(date);
-  const newGoal = goal !== undefined ? roundToCents(goal) : existing ? existing.goal : null;
-  const newSales = sales !== undefined ? roundToCents(sales) : existing ? existing.sales : 0;
+  const newGoal = goal !== undefined ? toCents(goal) : existing ? existing.goal : null;
+  const newSales = sales !== undefined ? toCents(sales) : existing ? existing.sales : 0;
 
   db.prepare(`
     INSERT INTO daily_sales (date, goal, sales) VALUES (?, ?, ?)
@@ -114,7 +128,7 @@ router.put('/weekly', requireAuth, requireLead, (req, res) => {
   db.prepare(`
     INSERT INTO weekly_goals (week_start, goal) VALUES (?, ?)
     ON CONFLICT(week_start) DO UPDATE SET goal = excluded.goal
-  `).run(weekStartFor(date), roundToCents(goal));
+  `).run(weekStartFor(date), toCents(goal));
 
   res.json(goalsFor(date));
 });
