@@ -25,6 +25,7 @@ export default function NavBar() {
       <nav aria-label="Main navigation">
         <NavLink to="/schedule">Schedule</NavLink>
         <NavLink to="/notes">Shift Notes</NavLink>
+        <NavLink to="/goals">Goals</NavLink>
         {isLead && <NavLink to="/team">Team</NavLink>}
         <button type="button" className="link-button" onClick={handleLogout}>
           Log out
