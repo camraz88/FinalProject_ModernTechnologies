@@ -3,18 +3,24 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { createToken, requireAuth } = require('../middleware/auth');
+const loginLimiter = require('../middleware/loginLimiter');
 
 const router = express.Router();
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Request values might not be strings if someone calls the API directly.
+function text(value) {
+  return typeof value === 'string' ? value : '';
+}
 
 function publicUser(user) {
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
 router.post('/register', (req, res) => {
-  const name = (req.body.name || '').trim();
-  const email = (req.body.email || '').trim().toLowerCase();
-  const password = req.body.password || '';
+  const name = text(req.body.name).trim();
+  const email = text(req.body.email).trim().toLowerCase();
+  const password = text(req.body.password);
 
   if (!name) {
     return res.status(400).json({ error: 'Please enter your name.' });
@@ -45,16 +51,23 @@ router.post('/register', (req, res) => {
 });
 
 router.post('/login', (req, res) => {
-  const email = (req.body.email || '').trim().toLowerCase();
-  const password = req.body.password || '';
+  const email = text(req.body.email).trim().toLowerCase();
+  const password = text(req.body.password);
+
+  // Checked before the password, so a blocked attacker learns nothing from further guesses.
+  if (loginLimiter.isBlocked(req, email)) {
+    return res.status(429).json({ error: 'Too many login attempts. Try again in 15 minutes.' });
+  }
 
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
 
   // Same message for a wrong email or a wrong password, so attackers can't tell which accounts exist.
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    loginLimiter.recordFailure(req, email);
     return res.status(401).json({ error: 'Incorrect email or password.' });
   }
 
+  loginLimiter.recordSuccess(req, email);
   res.json({ token: createToken(user), user: publicUser(user) });
 });
 
