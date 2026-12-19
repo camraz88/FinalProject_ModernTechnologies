@@ -252,7 +252,7 @@ The service account has only the roles it needs to deploy: Cloud Run Admin, Serv
 
 ## Git Workflow
 
-All code changes were made on feature branches and merged into `main` through pull requests. The only commits made directly to `main` were README edits from GitHub's web editor, at project setup in Unit 11 and for the Sprint 2 and Sprint 3 documentation. In Sprint 3 I turned on branch protection requiring a pull request and passing tests, and removed the owner bypass after noticing the final README edit had gone around it.
+In Sprint 3 I set up a branch protection ruleset requiring a pull request and passing tests, but it wasn't targeting any branch at first, so a few README edits still went straight to main. After I noticed, I pointed the ruleset at main and confirmed the web editor now requires a pull request.
 
 | PR | Branch | Jira |
 |---|---|---|
