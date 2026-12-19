@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Shared helpers for creating test users.
 const request = require('supertest');
 const app = require('../src/app');

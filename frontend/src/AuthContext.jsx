@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Keeps track of who is logged in and shares it with every page.
 import { createContext, useContext, useEffect, useState } from 'react';
 import { api, clearToken, getToken, saveToken } from './api';

@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Team page where leads can change each member's role.
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
@@ -8,10 +9,14 @@ export default function Team() {
   const { user, isLead } = useAuth();
   const [team, setTeam] = useState([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (isLead) {
-      api('/users').then((data) => setTeam(data.users)).catch((err) => setError(err.message));
+      api('/users')
+        .then((data) => setTeam(data.users))
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false));
     }
   }, [isLead]);
 
@@ -33,6 +38,7 @@ export default function Team() {
     <section>
       <h1>Team</h1>
       {error && <p className="error">{error}</p>}
+      {loading && <p className="muted">Loading team…</p>}
       <ul className="team">
         {team.map((member) => (
           <li key={member.id} className="card row spread">

@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Progress toward a sales goal, shown as a bar with dollar amounts and a percentage.
 export function formatMoney(amount) {
   return amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });

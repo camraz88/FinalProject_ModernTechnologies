@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Sales goals. Everyone sees today's and this week's progress; leads set goals and enter sales.
 import { useEffect, useState } from 'react';
 import { api } from '../api';

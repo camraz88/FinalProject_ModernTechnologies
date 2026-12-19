@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Sales goals: everyone can view progress, only leads can set goals and enter sales.
 const express = require('express');
 const db = require('../db');

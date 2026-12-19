@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Builds the Express app. Kept separate from server.js so tests can import it in Sprint 2.
 const path = require('path');
 const fs = require('fs');

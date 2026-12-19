@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Date helpers for the weekly schedule. Dates are handled as local YYYY-MM-DD strings.
 
 export function toDateString(date) {

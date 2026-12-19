@@ -1,3 +1,4 @@
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
 // Page routes. Everything except login and signup needs a logged-in user.
 import { Navigate, Route, Routes } from 'react-router-dom';
 import NavBar from './components/NavBar';
