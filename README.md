@@ -1,6 +1,6 @@
 # ShiftBoard
 
-ShiftBoard is a team management web app for small retail crews. It puts the weekly schedule and shift handoff notes in one place, so teams stop relying on group texts and memory to stay on the same page.
+ShiftBoard is a team management web app for small retail crews. It puts the weekly schedule, shift handoff notes, and sales goals in one place, so teams stop relying on group texts and memory to stay on the same page.
 
 I built this as my final project for Modern Technologies at American International College. The idea comes from my job as a sales team lead at Hey Dude, where keeping everyone updated on who's working and what happened last shift is a daily challenge.
 
@@ -13,13 +13,13 @@ The first account created becomes the team lead. Accounts created after that are
 
 ## Status
 
-**Sprint 2 complete.** ShiftBoard has 51 automated tests that run on every push and pull request, and a GitHub Actions pipeline that deploys to Google Cloud Run automatically when tests pass.
+**All 3 sprints complete.** ShiftBoard has the MVP features plus two enhancements, sales goal tracking and login protection. It has 89 automated tests that run on every push and pull request, and a GitHub Actions pipeline that deploys to Google Cloud Run automatically when tests pass.
 
 | Sprint | Focus | Status |
 |---|---|---|
 | Sprint 1 | MVP core features, Docker, first deployment | Done |
 | Sprint 2 | Automated tests and a GitHub Actions pipeline | Done |
-| Sprint 3 | Sales goals, final documentation, retrospective | Up next |
+| Sprint 3 | Sales goals, login rate limiting, single container Docker, polish, documentation | Done |
 
 ## Features
 
@@ -28,6 +28,12 @@ The first account created becomes the team lead. Accounts created after that are
 - **Weekly schedule:** leads add, edit, and delete shifts. Everyone sees the week Monday to Sunday with their own shifts highlighted, plus Prev, Today, and Next buttons
 - **Shift notes:** any team member can post a handoff note of up to 500 characters, shown newest first with the author and time
 - **Mobile friendly:** the schedule stacks by day on phone screens
+
+**Added in Sprint 3, beyond the MVP**
+
+- **Sales goals:** leads set a daily goal, a weekly goal, and today's sales total. Everyone sees progress bars for today and this week, and the bar turns green when a goal is reached
+- **Login protection:** after 5 wrong passwords for the same account from one device, or 20 from all devices combined, login is blocked for 15 minutes
+- **Polish:** loading messages on every page, buttons that disable while saving, and a clear message when the server can't be reached
 
 ## Technology Stack
 
@@ -50,40 +56,82 @@ backend/
     app.js              Express app and routes
     server.js           Starts the server
     db.js               SQLite connection and tables
-    middleware/auth.js  Login token check and lead-only check
-    routes/             auth, users, shifts, notes
+    middleware/
+      auth.js           Login token check and lead only check
+      loginLimiter.js   Blocks repeated failed logins
+    routes/             auth, users, shifts, notes, goals
   tests/                Jest and Supertest API tests
   Dockerfile
 frontend/
   src/
-    pages/              Login, Signup, Schedule, Notes, Team
-    components/         NavBar, ProtectedRoute
+    pages/              Login, Signup, Schedule, Notes, Goals, Team
+    components/         NavBar, ProtectedRoute, ProgressBar
     api.js              API helper that sends the login token
     AuthContext.jsx     Shared login state
     tests/              Vitest component tests
   Dockerfile
   nginx.conf
+Dockerfile              Single container image: frontend and backend together
 docker-compose.yml
 .github/workflows/ci-cd.yml
 cloudbuild-backend.yaml
 cloudbuild-frontend.yaml
 ```
 
+## Architecture
+
+```
+Browser
+  |
+  |  React app built with Vite
+  v
+Frontend on Cloud Run, served by nginx
+  |
+  |  JSON requests to /api with a login token
+  v
+Backend on Cloud Run, Node.js and Express
+  |
+  v
+SQLite database inside the backend container
+```
+
+**Key decisions**
+
+| Decision | Why |
+|---|---|
+| React and Express | Same stack as the class Recipe app, so I could reuse the Docker and deployment setup and focus on features |
+| SQLite instead of PostgreSQL | Free and simple. Cloud SQL would bill around the clock and go past my $10 budget alert. The tradeoff is that data resets on redeploy |
+| Roles checked on the server | Hiding buttons isn't security. Every lead only API route checks the role, so associates are blocked even if they call the API directly |
+| `app.js` separate from `server.js` | Tests import the app without starting a server |
+| Money stored in whole cents | Prevents rounding errors when adding up sales |
+| Backend limited to one Cloud Run instance | Keeps all users on the same SQLite data and the same login attempt counts |
+| Deploy with no traffic, then health check | Broken versions never reach users |
+| One container option | A root Dockerfile builds the frontend into the backend image, so the whole app runs with one `docker run` command |
+
 ## Getting Started
 
-### Option 1: Run with Docker, recommended
+### Option 1: One container with docker run
 
-Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/). Works the same on Windows, Mac, and Linux.
 
 ```bash
 git clone https://github.com/camraz88/FinalProject_ModernTechnologies.git
 cd FinalProject_ModernTechnologies
+docker build -t shiftboard .
+docker run -p 5000:5000 -e JWT_SECRET=choose-a-long-random-secret shiftboard
+```
+
+Open http://localhost:5000. Stop with `Ctrl + C`. The container runs in production mode, so it won't start without `JWT_SECRET`.
+
+### Option 2: Separate containers with Docker Compose
+
+```bash
 docker compose up --build
 ```
 
-Open http://localhost:3000. Stop with `Ctrl + C`, then `docker compose down`.
+Open http://localhost:3000. Stop with `Ctrl + C`, then `docker compose down`. This mirrors how the app runs on Cloud Run, as a separate frontend and backend.
 
-### Option 2: Run with Node
+### Option 3: Run with Node
 
 Requires Node.js 20 or newer. Use two terminals.
 
@@ -107,10 +155,11 @@ Open http://localhost:3000. The API runs on http://localhost:5000.
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `JWT_SECRET` | backend | Secret used to sign login tokens. A development default is used locally if it isn't set. |
+| `JWT_SECRET` | backend | Secret used to sign login tokens. Required in production, where the server refuses to start without it. A development default is used locally if it isn't set. |
+| `NODE_ENV` | backend | Set to `production` in the Docker images. |
 | `DB_PATH` | backend | Location of the SQLite file. Defaults to `backend/data/shiftboard.db`. |
 | `PORT` | backend | API port. Defaults to 5000. |
-| `VITE_API_URL` | frontend, at build time | Backend URL the frontend calls. Defaults to `http://localhost:5000`. |
+| `VITE_API_URL` | frontend, at build time | Backend URL the frontend calls. Defaults to `http://localhost:5000`. Left empty in the single container image, so the frontend calls the API on the same server. |
 
 ## Using ShiftBoard
 
@@ -118,6 +167,7 @@ Open http://localhost:3000. The API runs on http://localhost:5000.
 2. Have team members create accounts. They start as associates.
 3. As a lead, add shifts on the **Schedule** page and change roles on the **Team** page.
 4. Anyone can post handoff notes on the **Shift Notes** page.
+5. As a lead, set goals and enter sales on the **Goals** page. Everyone can see the progress.
 
 ## Docker Notes
 
@@ -125,15 +175,16 @@ Open http://localhost:3000. The API runs on http://localhost:5000.
 - The frontend is a two stage build: Node builds the React app, then nginx serves the files.
 - `nginx.conf` sends every route to `index.html`, so refreshing `/schedule` or `/notes` loads the app instead of a 404.
 - Docker Compose stores the container database in a named volume called `shiftboard_data`, so data survives `docker compose down`.
+- The root `Dockerfile` builds the React app first, then copies it into the backend image. The backend serves it, and any page route that isn't `/api` loads the app.
 
 ## Testing
 
-ShiftBoard has 51 automated tests.
+ShiftBoard has 89 automated tests.
 
 | Area | Tools | Tests | What they cover |
 |---|---|---|---|
-| Backend | Jest, Supertest | 35 | Sign up, login, roles, shifts, notes, health check |
-| Frontend | Vitest, React Testing Library | 16 | Login form, navigation bar, schedule page, date helpers |
+| Backend | Jest, Supertest | 61 | Sign up, login, rate limiting, roles, shifts, notes, sales goals, production settings |
+| Frontend | Vitest, React Testing Library | 28 | Login form, navigation bar, schedule, goals page, progress bars, API helper, date helpers |
 
 Run them locally:
 
@@ -153,6 +204,9 @@ Some of the tests check security rules directly:
 - A wrong password and an unknown email return the same error message
 - A note containing `'); DROP TABLE notes; --` is stored as plain text
 - A note that isn't text is rejected instead of crashing the server
+- The 6th wrong password is blocked, and 20 guesses spread across 5 IP addresses are blocked too
+- Sales amounts with fractions of a cent are rejected instead of being silently rounded
+- The server refuses to start in production without a login secret
 
 Each backend test file uses its own temporary SQLite database, so tests never touch real data and can't affect each other.
 
@@ -198,7 +252,7 @@ The service account has only the roles it needs to deploy: Cloud Run Admin, Serv
 
 ## Git Workflow
 
-Every feature was built on its own branch and merged into `main` through a pull request. Nothing was pushed directly to `main`. Since Sprint 2, every pull request also shows whether the tests passed before it can be merged.
+All code changes were made on feature branches and merged into `main` through pull requests. The only commits made directly to `main` were README edits from GitHub's editor: the initial setup in Unit 11 and the Sprint 2 update. In Sprint 3 I turned on branch protection, so `main` now requires a pull request and passing tests before anything can be merged.
 
 | PR | Branch | Jira |
 |---|---|---|
@@ -215,10 +269,25 @@ Every feature was built on its own branch and merged into `main` through a pull 
 | 11 | `feature/SB-51-ci-pipeline` | SB-51 |
 | 12 | `feature/SB-51-SB-59-auto-deploy` | SB-51, SB-59 |
 | 13 | `test/broken-test-demo` | Closed without merging. Proved failing tests block deployment |
+| 14 | `feature/SB-33-SB-36-sales-goals` | SB-33, SB-36 |
+| 15 | `fix/goals-copilot-review` | Fixes from the Copilot code review of sales goals |
+| 16 | `feature/SB-XX-login-rate-limiting` | Login rate limiting, including a Copilot review fix |
+| 17 | `feature/SB-XX-single-container-docker` | Single container Docker |
+| 18 | `feature/SB-XX-code-quality` | Code quality and polish |
+
+**Code review:** in Sprint 3 I reviewed each feature with GitHub Copilot before merging and posted the findings and my decisions as comments on the pull request. Two reviews led to real fixes, in PRs 15 and 16.
 
 ## AI Tool Usage
 
-I used two AI tools throughout Sprints 1 and 2, each for different jobs.
+I used two AI tools throughout all 3 sprints, each for different jobs.
+
+Every file with AI generated code has a comment at the top naming the tool, for example:
+
+```js
+// AI-GENERATED: First version written by Claude (Anthropic). Reviewed, tested and committed by Cam Rasmussen.
+```
+
+Code written by GitHub Copilot is marked with its own `AI-GENERATED (GitHub Copilot)` comment right above it.
 
 ### Claude
 
@@ -229,6 +298,8 @@ I used two AI tools throughout Sprints 1 and 2, each for different jobs.
 - **Security testing:** suggested testing the role check by calling the API directly as an associate.
 - **Tests and pipeline:** generated the starting test files and the GitHub Actions workflow in Sprint 2. I ran the tests locally, checked them against the acceptance criteria, and watched each pipeline run on GitHub before merging.
 - **Safe deployment:** suggested deploying each new version with no traffic and health checking it before switching users over
+- **Sprint 3 features:** generated the starting code for sales goals, login rate limiting, the single container Dockerfile, and the polish changes. It also checked each Copilot review finding against the running code before I decided what to fix
+- **Debugging in Sprint 3:** found that 3 frontend tests failed only on my Node 26 because of its experimental localStorage, and that a paused Docker Desktop was still holding port 5000
 
 ### GitHub Copilot
 
@@ -274,9 +345,13 @@ test('a lead cannot create a shift with a badly formatted date', async () => {
 
 **6. Commit messages.** GitHub Copilot suggested the commit message and description for the Sprint 1 README update, which I reviewed before committing.
 
+**7. Reviewing sales goals.** Copilot flagged that floating point rounding could silently change money values. I confirmed it: `1.005` was saved as `1.00`. I fixed it by storing money in whole cents and rejecting fractions of a cent. Its second finding, that a missing request body caused a 500 error, didn't reproduce, but checking it showed that badly formed JSON returned an HTML stack trace. I fixed that too.
+
+**8. Reviewing login rate limiting.** Copilot pointed out that limiting by IP address and email lets an attacker spread guesses across many IP addresses. Locking the account after 5 failures from anywhere would let an attacker lock real users out on purpose, so I added a second, higher limit of 20 failures per account from all devices combined.
+
 ### What I learned about AI tools
 
-AI made me much faster, but it didn't replace testing. Copilot's first review said no vulnerabilities were found and the input bug only came out when I asked a follow up question. Every AI generated change was run and tested before I committed it.
+AI made me much faster, but it didn't replace testing. Copilot's first review said no vulnerabilities were found and the input bug only came out when I asked a follow up question. Every AI generated change was run and tested before I committed it. In Sprint 3 the reviews were most useful when I checked each finding myself: one was a real bug, one didn't reproduce but led me to a different real issue, and one was a valid tradeoff that needed a judgment call instead of the obvious fix.
 
 ## Security
 
@@ -287,6 +362,11 @@ AI made me much faster, but it didn't replace testing. Copilot's first review sa
 - React escapes note text when displaying it, which prevents script injection
 - The production login secret and Google Cloud key are stored as GitHub secrets, not in the code
 - The deploy service account only has the roles it needs, and I rotated its key in Sprint 2 by creating a new one and deleting the old one
+- Repeated failed logins are blocked per device and per account, which stops password guessing without making it easy to lock real users out
+- Login and sign up values that aren't text are rejected instead of crashing the server
+- The server refuses to start in production without a real login secret
+- Badly formed requests get a short JSON error instead of a stack trace
+- Branch protection on `main` requires a pull request and passing tests
 
 ## Challenges
 
@@ -297,13 +377,17 @@ AI made me much faster, but it didn't replace testing. Copilot's first review sa
 | Notes route crashed on non text input | `.trim()` was called without checking the type | Added a type check that Copilot found |
 | Project files disappeared mid sprint | Local `.js` files and `node_modules` were deleted outside of git | Restored tracked files with `git restore` and reinstalled packages |
 | Couldn't reuse the Unit 10 deploy key | The key file had been deleted after the earlier assignment | Created a new key for the same service account and deleted the old one |
+| Review fixes missed the merge, twice | A pull request was merged before the fix commit was pushed | Moved each fix to its own branch and PR. Turned on branch protection so merges wait for passing tests |
+| 3 frontend tests failed only on my computer | Node 26 has an experimental `localStorage` that hid the browser version the tests use. GitHub Actions uses Node 20, where they passed | Added a fallback `localStorage` in the test setup so tests pass on any Node version |
+| Backend couldn't start: port 5000 in use | The single container test was still running, and Docker Desktop was paused, so it couldn't be stopped | Resumed Docker Desktop and stopped the container |
 
 ## Known Limitations
 
 - **Data resets on the live site.** SQLite data lives inside the Cloud Run container, so it's lost every time the pipeline deploys or the container restarts. The backend is limited to one instance so all users at least share the same data. A managed database such as Firestore or Cloud SQL would fix this.
-- **No rate limiting.** A user could post many notes quickly. Planned as a future improvement.
+- **Login attempt counts are kept in memory.** They reset when the backend restarts. This works because the backend runs as one instance. More instances would need a shared store such as Redis.
+- **No rate limit on posting notes.** A user could post many notes quickly. Login is protected, but other routes are not yet.
 
 ## Project Management
 
 - **Jira:** epics, user stories with acceptance criteria, subtasks, three sprints, and time tracking
-- **Confluence:** ShiftBoard space with the Project Overview, Sprint 1 Progress, and Sprint 2 Review and Retrospective pages, linked to the Jira project
+- **Confluence:** ShiftBoard space with the Project Overview, Sprint 1 Progress, Sprint 2 Review and Retrospective, and Sprint 3 Review and Retrospective pages, linked to the Jira project. Each sprint page includes a retrospective
