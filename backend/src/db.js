@@ -35,15 +35,16 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Sales amounts are stored in whole cents so totals add up exactly.
   CREATE TABLE IF NOT EXISTS daily_sales (
     date TEXT PRIMARY KEY,
-    goal REAL,
-    sales REAL NOT NULL DEFAULT 0
+    goal INTEGER,
+    sales INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS weekly_goals (
     week_start TEXT PRIMARY KEY,
-    goal REAL NOT NULL
+    goal INTEGER NOT NULL
   );
 `);
 
