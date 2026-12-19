@@ -67,3 +67,26 @@ describe('Login rate limiter timing', () => {
     expect(limiter.isBlocked(fakeRequest, 'timer@test.com', start + limiter.WINDOW_MS + 1)).toBe(false);
   });
 });
+
+describe('Account-wide login limit', () => {
+  const limiter = require('../src/middleware/loginLimiter');
+
+  test('guessing spread across many IP addresses is still blocked', () => {
+    const start = 5_000_000;
+    // 4 failures each from 5 different devices = 20 failures, without any one device hitting 5.
+    for (let device = 1; device <= 5; device += 1) {
+      for (let i = 0; i < 4; i += 1) {
+        limiter.recordFailure({ ip: `198.51.100.${device}` }, 'spread@test.com', start);
+      }
+    }
+    expect(limiter.isBlocked({ ip: '198.51.100.99' }, 'spread@test.com', start + 1000)).toBe(true);
+  });
+
+  test('a few failures from several devices does not lock the account', () => {
+    const start = 9_000_000;
+    for (let device = 1; device <= 3; device += 1) {
+      limiter.recordFailure({ ip: `192.0.2.${device}` }, 'safe@test.com', start);
+    }
+    expect(limiter.isBlocked({ ip: '192.0.2.50' }, 'safe@test.com', start + 1000)).toBe(false);
+  });
+});
