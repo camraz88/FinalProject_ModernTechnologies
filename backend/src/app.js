@@ -10,6 +10,9 @@ const goalRoutes = require('./routes/goals');
 
 const app = express();
 
+// Cloud Run sits behind a proxy. This lets req.ip be the visitor's real IP for login rate limiting.
+app.set('trust proxy', 1);
+
 app.use(cors());
 app.use(express.json());
 
