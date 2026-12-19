@@ -47,3 +47,16 @@ describe('Login page', () => {
     expect(await screen.findByText('Incorrect email or password.')).toBeInTheDocument();
   });
 });
+
+describe('Login rate limit message', () => {
+  test('shows the too-many-attempts message from the server', async () => {
+    mockLogin.mockRejectedValueOnce(new Error('Too many login attempts. Try again in 15 minutes.'));
+    renderLogin();
+
+    await userEvent.type(screen.getByLabelText(/email/i), 'lead@test.com');
+    await userEvent.type(screen.getByLabelText(/password/i), 'wrong-password');
+    await userEvent.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(await screen.findByText('Too many login attempts. Try again in 15 minutes.')).toBeInTheDocument();
+  });
+});
