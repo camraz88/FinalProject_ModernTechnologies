@@ -68,6 +68,31 @@ describe('Sales goals', () => {
     expect(res.status).toBe(400);
   });
 
+  test('fractions of a cent are rejected instead of silently rounded', async () => {
+    const res = await asLead(request(app).put('/api/goals/daily')).send({ date: '2026-12-14', sales: 1.005 });
+    expect(res.status).toBe(400);
+  });
+
+  test('cents add up exactly across days', async () => {
+    await asLead(request(app).put('/api/goals/daily')).send({ date: '2026-12-28', sales: 0.1 });
+    await asLead(request(app).put('/api/goals/daily')).send({ date: '2026-12-29', sales: 0.2 });
+    const res = await asLead(request(app).get('/api/goals?date=2026-12-29'));
+    expect(res.body.weekly.sales).toBe(0.3);
+  });
+
+  test('a missing request body gets a 400, not a crash', async () => {
+    const res = await asLead(request(app).put('/api/goals/daily'));
+    expect(res.status).toBe(400);
+  });
+
+  test('badly formed JSON gets a short JSON error', async () => {
+    const res = await asLead(request(app).put('/api/goals/daily'))
+      .set('Content-Type', 'application/json')
+      .send('{bad json');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('The request body is not valid JSON.');
+  });
+
   test('viewing goals requires a date', async () => {
     const res = await asAssociate(request(app).get('/api/goals'));
     expect(res.status).toBe(400);
